@@ -19,4 +19,5 @@ export const ADMIN_ROUTES: SectionRoute[] = ADMIN_SECTION.children.map((sub) => 
 	title: sectionTitle(ADMIN_SECTION, sub),
 	component: COMPONENTS[sub.path],
 	fullWidth: sub.path === '/briar/admin/terminal',
+	keepAlive: sub.path === '/briar/admin/terminal',
 }))

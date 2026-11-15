@@ -13,6 +13,7 @@
 ## 要点
 
 - 前端 xterm.js **必须动态 import**，静态导入 CJS 包会让 Astro build 失败；多标签会话（每个 tab 独立 WS + SSH 连接，切换仅隐藏容器保持存活）
+- 控制台通过路由 `keepAlive` 保活：SPA 内切到其他管理页或其他分区再返回时，页面、xterm 内容、WS、标签及活动标签均保持，返回后仅重新 fit 并同步尺寸，不重连；整页刷新仍销毁会话，手动关闭标签、网络异常和服务端 30 分钟空闲超时保持原行为
 - WS 端点 `/api/terminal/ws`，nginx 需转发 Upgrade 头（`default.conf` 已配，改动后手动 `./scripts/deploy-nginx.sh`）
 - SSH 目标复用 `DEPLOY_*` 环境变量；**`.env` 需配 `DEPLOY_KEY_PATH`**（指向私钥，相对路径基于仓库根目录解析，如 `briar-assets/ssh/xiaobuzi.pem`，本地/服务器同值通用；`briar-assets/briar/.env` 已配，`make init` 会带出来），否则回退 `DEPLOY_PASS` 密码（当前服务器密码已失效，仅密钥可用）
 - 权限 `admin:terminal:access`（admin 角色已授权），所有会话的命令行输入落 `terminal_audit_logs` 审计表

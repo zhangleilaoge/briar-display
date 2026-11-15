@@ -1,6 +1,7 @@
 'use client'
 
 import { getDeviceToken } from '@/api/terminal'
+import { useSectionRouter } from '@/components/common/SectionRouter'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { NODE_PORT } from '@briar/shared'
@@ -45,6 +46,8 @@ function buildWsUrl(cols: number, rows: number): string {
 
 /** 多标签 SSH 终端：每个 tab 独立 WS + SSH 连接，切换仅隐藏容器保持会话存活 */
 export default function TerminalTabs() {
+	const router = useSectionRouter()
+	const visible = !router || router.path === '/briar/admin/terminal'
 	const [sessions, setSessions] = useState<TerminalSession[]>([])
 	const [activeId, setActiveId] = useState<number | null>(null)
 	const [renamingId, setRenamingId] = useState<number | null>(null)
@@ -252,6 +255,22 @@ export default function TerminalTabs() {
 		}
 		inst.term.focus()
 	}, [activeId])
+
+	// 缓存页恢复可见后重算布局，不重建终端或 WebSocket
+	useEffect(() => {
+		if (!visible || activeId === null) return
+		const frame = requestAnimationFrame(() => {
+			updatePaneHeight()
+			const inst = instancesRef.current.get(activeId)
+			if (!inst) return
+			inst.fit.fit()
+			if (inst.ws?.readyState === WebSocket.OPEN) {
+				inst.ws.send(JSON.stringify({ type: 'resize', cols: inst.term.cols, rows: inst.term.rows }))
+			}
+			inst.term.focus()
+		})
+		return () => cancelAnimationFrame(frame)
+	}, [visible, activeId, updatePaneHeight])
 
 	// 窗口尺寸变化时重算高度并 fit 当前会话
 	useEffect(() => {

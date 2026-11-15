@@ -22,6 +22,8 @@ export interface SectionRoute {
 	component?: LazyExoticComponent<ComponentType>
 	/** 同组详情页共用视图实例，避免仅参数变化时重挂整个页面 */
 	viewKey?: string
+	/** 访问后保留页面实例，切走仅隐藏，刷新仍按浏览器行为销毁 */
+	keepAlive?: boolean
 	/** 分区根路径在客户端恢复上次子页，不产生额外历史记录 */
 	redirect?: () => string
 	/** 内容区占满宽度（管理后台用） */
@@ -141,21 +143,70 @@ export function SectionRouterProvider({
 
 /**
  * 内容区：首屏（SSR + 水合）只渲染占位，挂载后再按需懒加载当前子页，避免水合不一致；
- * 默认按路径重挂并播放入场动效，同组详情页可通过 viewKey 保留页面外壳。
+ * 默认按路径重挂并播放入场动效，keepAlive 页面首次访问后仅切换显示状态。
  */
-export function SectionOutlet({ route, fallback }: { route?: SectionRoute; fallback: ReactNode }) {
+export function SectionOutlet<T extends SectionRoute>({
+	route,
+	fallback,
+	renderLayout,
+}: {
+	route?: T
+	fallback: ReactNode
+	renderLayout?: (route: T, children: ReactNode) => ReactNode
+}) {
 	const [mounted, setMounted] = useState(false)
+	const [cachedRoutes, setCachedRoutes] = useState<T[]>([])
 	useEffect(() => setMounted(true), [])
-	if (!mounted || !route?.component) return <>{fallback}</>
-	const Page = route.component
+	useEffect(() => {
+		if (!route?.keepAlive || !route.component) return
+		setCachedRoutes((current) =>
+			current.some((cached) => cached.path === route.path) ? current : [...current, route],
+		)
+	}, [route])
+
+	if (!mounted) return <>{fallback}</>
+
+	const keepAliveRoutes =
+		route?.keepAlive &&
+		route.component &&
+		!cachedRoutes.some((cached) => cached.path === route.path)
+			? [...cachedRoutes, route]
+			: cachedRoutes
+	const activeKeepAlive = Boolean(route?.keepAlive && route.component)
+	const renderPage = (pageRoute: T) => {
+		const Page = pageRoute.component
+		if (!Page) return null
+		return (
+			<div
+				key={pageRoute.viewKey ?? pageRoute.path}
+				className="rv-page-enter flex min-h-0 w-full flex-1 flex-col"
+			>
+				<Suspense fallback={fallback}>
+					<Page />
+				</Suspense>
+			</div>
+		)
+	}
+	const renderWithLayout = (pageRoute: T) => {
+		const page = renderPage(pageRoute)
+		return renderLayout ? renderLayout(pageRoute, page) : page
+	}
+
 	return (
-		<div
-			key={route.viewKey ?? route.path}
-			className="rv-page-enter flex min-h-0 w-full flex-1 flex-col"
-		>
-			<Suspense fallback={fallback}>
-				<Page />
-			</Suspense>
-		</div>
+		<>
+			{!activeKeepAlive && (route?.component ? renderWithLayout(route) : fallback)}
+			{keepAliveRoutes.map((cachedRoute) => {
+				const active = route?.path === cachedRoute.path
+				return (
+					<div
+						key={`keep-alive:${cachedRoute.viewKey ?? cachedRoute.path}`}
+						className="contents"
+						style={{ display: active ? 'contents' : 'none' }}
+					>
+						{renderWithLayout(cachedRoute)}
+					</div>
+				)
+			})}
+		</>
 	)
 }

@@ -57,10 +57,13 @@ export default function AdminLayout(props: AdminLayoutProps) {
 }
 
 export function AdminShell({ children, currentPath, fullWidth }: AdminLayoutProps) {
-	// 记住当前 tab，下次进入管理后台时恢复（同工具箱 TOOLS_LAST_TAB_KEY 模式）
+	const routePath = useSectionRouter()?.path
+	// 保活页隐藏时不覆盖当前管理 tab
 	useEffect(() => {
-		localStorage.setItem(ADMIN_LAST_TAB_KEY, currentPath)
-	}, [currentPath])
+		if (!routePath || routePath === currentPath) {
+			localStorage.setItem(ADMIN_LAST_TAB_KEY, currentPath)
+		}
+	}, [currentPath, routePath])
 
 	return (
 		<PermissionProvider>

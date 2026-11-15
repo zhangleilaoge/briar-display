@@ -18,7 +18,7 @@ import { MARKETS_SECTION, sectionTitle } from '@/config/site-routes'
 import { PermissionProvider } from '@/contexts/PermissionContext'
 import { themeClass, themeForPath } from '@/lib/theme'
 import { MARKET_IDS } from '@briar/shared'
-import { lazy, useEffect } from 'react'
+import { type ReactNode, lazy, useEffect } from 'react'
 
 interface SiteRoute extends SectionRoute {
 	section?: 'tools' | 'admin'
@@ -116,6 +116,20 @@ export const SITE_ROUTES: SiteRoute[] = [
 
 const Fallback = () => <div className="min-h-[50vh] w-full animate-pulse rounded-md bg-muted/40" />
 
+function renderSiteLayout(route: SiteRoute, children: ReactNode) {
+	if (route.section === 'tools') {
+		return <ToolsShell currentPath={route.path}>{children}</ToolsShell>
+	}
+	if (route.section === 'admin') {
+		return (
+			<AdminShell currentPath={route.path} fullWidth={route.fullWidth}>
+				{children}
+			</AdminShell>
+		)
+	}
+	return children
+}
+
 export default function SiteApp({ initialPath }: { initialPath: string }) {
 	const { path, route, navigate } = useSectionPath(initialPath, SITE_ROUTES)
 
@@ -124,23 +138,12 @@ export default function SiteApp({ initialPath }: { initialPath: string }) {
 		document.body.classList.add(themeClass(themeForPath(path)))
 	}, [path])
 
-	let outlet = <SectionOutlet route={route} fallback={<Fallback />} />
-	if (route?.section === 'tools' && route.component) {
-		outlet = <ToolsShell currentPath={path}>{outlet}</ToolsShell>
-	} else if (route?.section === 'admin' && route.component) {
-		outlet = (
-			<AdminShell currentPath={path} fullWidth={route.fullWidth}>
-				{outlet}
-			</AdminShell>
-		)
-	}
-
 	return (
 		<PermissionProvider>
 			<SectionRouterProvider path={path} navigate={navigate} globalShell>
 				<MediaTaskProvider>
 					<RibbonSidebar currentPath={path} />
-					{outlet}
+					<SectionOutlet route={route} fallback={<Fallback />} renderLayout={renderSiteLayout} />
 				</MediaTaskProvider>
 			</SectionRouterProvider>
 		</PermissionProvider>
