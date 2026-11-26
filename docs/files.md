@@ -23,7 +23,7 @@
 
 ## 上传：前端分片直传 COS
 
-`POST /api/files/precheck`（配额/去重/发 cosKey）→ cos-js-sdk-v5 `sliceUploadFile` 直传（分片签名由 `POST /api/files/cos-sign` 下发，仅放行 `files/{userId}/` 前缀）→ `POST /api/files/confirm` 写库。文件不经过 nginx/服务器，`client_max_body_size 10m` 不影响上传。
+`POST /api/files/precheck`（配额/去重/发 cosKey）→ cos-js-sdk-v5 `sliceUploadFile` 直传（分片签名由 `POST /api/files/cos-sign` 下发，仅放行 `files/{userId}/` 前缀）→ `POST /api/files/confirm` 写库。单文件上限 300MB（前后端与 nginx `client_max_body_size 300m` 对齐）。文件不经过 nginx/服务器，nginx 体积限制不影响直传本身。
 
 - 直传依赖 COS bucket CORS，一次性配置（覆盖双桶）：`make cos-cors`
 - 存量文件从公开桶迁到私有桶：`make cos-migrate-files`（幂等，不删源桶）

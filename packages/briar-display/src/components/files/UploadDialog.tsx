@@ -9,6 +9,7 @@ import {
 	DialogTitle,
 	DialogTrigger,
 } from '@/components/ui/dialog'
+import { MAX_FILE_SIZE, MAX_FILE_SIZE_MB, oversizedFilesMessage } from '@briar/shared'
 import { File as FileIcon, Loader2, Upload, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
@@ -98,13 +99,19 @@ export default function UploadDialog({ folderId, onUploaded }: UploadDialogProps
 		}
 	}, [renamingId])
 
-	// 拖拽/选择/粘贴只进暂存列表，不上传；同名同大小去重
+	// 拖拽/选择/粘贴只进暂存列表，不上传；同名同大小去重。超限文件当场拦截并提示，不进入列表。
 	const stageFiles = useCallback((fileList: FileList | File[]) => {
 		const files = Array.from(fileList)
 		if (files.length === 0) return
+		const oversized = files.filter((f) => f.size > MAX_FILE_SIZE)
+		const acceptable = files.filter((f) => f.size <= MAX_FILE_SIZE)
+		if (oversized.length > 0) {
+			toast.error(oversizedFilesMessage(oversized))
+		}
+		if (acceptable.length === 0) return
 		setPending((prev) => {
 			const seen = new Set(prev.map((p) => `${p.file.name}:${p.file.size}`))
-			const added = files
+			const added = acceptable
 				.filter((f) => !seen.has(`${f.name}:${f.size}`))
 				.map((f) => ({
 					id: `${Date.now()}-${Math.random()}`,
@@ -183,7 +190,10 @@ export default function UploadDialog({ folderId, onUploaded }: UploadDialogProps
 			const failed = results.filter((r) => r.error).length
 			const uploaded = results.length - deduped - failed
 			if (failed > 0) {
-				toast.error(`${failed} 个文件上传失败`)
+				const reasons = results
+					.filter((r) => r.error)
+					.map((r) => (failed === 1 ? r.error : `${r.name}：${r.error}`))
+				toast.error(failed === 1 ? reasons[0] : `${failed} 个文件上传失败：${reasons.join('；')}`)
 			}
 			if (uploaded > 0 || deduped > 0) {
 				toast.success(
@@ -404,7 +414,7 @@ export default function UploadDialog({ folderId, onUploaded }: UploadDialogProps
 								{uploading ? '上传中...' : '拖拽、点击或粘贴文件到此处'}
 							</p>
 							<p className="mt-1 text-xs text-muted-foreground">
-								支持任意类型文件，单文件最大 200MB
+								支持任意类型文件，单文件最大 {MAX_FILE_SIZE_MB}MB
 							</p>
 						</div>
 					</div>
@@ -511,6 +521,7 @@ export default function UploadDialog({ folderId, onUploaded }: UploadDialogProps
 											{t.error ? '失败' : t.done ? '完成' : `${t.percent}%`}
 										</span>
 									</div>
+									{t.error && <p className="text-xs text-destructive">{t.error}</p>}
 									<div className="h-1 overflow-hidden rounded-full bg-muted">
 										<div
 											className={`h-full rounded-full transition-all ${

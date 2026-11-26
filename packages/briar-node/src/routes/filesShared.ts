@@ -5,7 +5,7 @@ import { folderDal } from '../dal/folderDal'
 import { cosService } from '../services/cosService'
 import { permissionService } from '../services/permissionService'
 
-export const MAX_FILE_SIZE = 200 * 1024 * 1024 // 200MB
+export { MAX_FILE_SIZE } from '@briar/shared'
 export const USER_QUOTA = 200 * 1024 * 1024 // 200MB
 export const ADMIN_QUOTA = 2 * 1024 * 1024 * 1024 // 2GB
 

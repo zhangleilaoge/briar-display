@@ -1,6 +1,5 @@
 import type { ApiResponse } from '@briar/shared'
-import { HTTP_STATUS } from '@briar/shared'
-import { generateId } from '@briar/shared'
+import { HTTP_STATUS, fileTooLargeMessage, generateId } from '@briar/shared'
 import { Hono } from 'hono'
 import { fileDal } from '../dal/fileDal'
 import { getExtFromName, resolveMimeType } from '../lib/fileMime'
@@ -41,7 +40,7 @@ fileUploadRoutes.post('/precheck', async (c) => {
 		return c.json<ApiResponse>(
 			{
 				success: false,
-				message: `文件过大: ${(size / 1024 / 1024).toFixed(1)}MB (最大 200MB)`,
+				message: fileTooLargeMessage(size),
 			},
 			HTTP_STATUS.PAYLOAD_TOO_LARGE,
 		)

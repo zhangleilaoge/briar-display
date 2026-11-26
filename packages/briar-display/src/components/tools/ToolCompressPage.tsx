@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Slider } from '@/components/ui/slider'
+import { getUploadErrorMessage } from '@briar/shared'
 import { Clock, CloudUpload, Download, ImageIcon, Loader2, Trash2, Upload, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
@@ -327,7 +328,7 @@ export default function ToolCompressPage() {
 				toast.error(results[0]?.error || '上传失败')
 			}
 		} catch (err: any) {
-			toast.error(err?.response?.data?.message || '上传失败')
+			toast.error(getUploadErrorMessage(err, '上传失败'))
 		} finally {
 			setUploadingId(null)
 		}
