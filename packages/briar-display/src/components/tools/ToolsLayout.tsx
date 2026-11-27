@@ -12,6 +12,7 @@ import {
 	FileDiff,
 	FileLock2,
 	ImageIcon,
+	Images,
 	Magnet,
 	Spline,
 	SquareStack,
@@ -36,6 +37,7 @@ const NAV_ICONS: Record<string, ReactNode> = {
 	'/briar/tools/regex': <Spline className="h-4 w-4" />,
 	'/briar/tools/pdf': <FileLock2 className="h-4 w-4" />,
 	'/briar/tools/bid-format': <FileCheck2 className="h-4 w-4" />,
+	'/briar/tools/docx-grayscale': <Images className="h-4 w-4" />,
 	'/briar/tools/section': <SquareStack className="h-4 w-4" />,
 }
 

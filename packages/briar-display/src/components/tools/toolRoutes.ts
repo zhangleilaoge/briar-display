@@ -14,6 +14,7 @@ const COMPONENTS: Record<string, SectionRoute['component']> = {
 	'/briar/tools/regex': lazy(() => import('./ToolRegexPage')),
 	'/briar/tools/pdf': lazy(() => import('./ToolPdfUnlockPage')),
 	'/briar/tools/bid-format': lazy(() => import('./bidFormat/ToolBidFormatPage')),
+	'/briar/tools/docx-grayscale': lazy(() => import('./docxGrayscale/ToolDocxGrayscalePage')),
 	'/briar/tools/section': lazy(() => import('./ToolSectionPage')),
 }
 

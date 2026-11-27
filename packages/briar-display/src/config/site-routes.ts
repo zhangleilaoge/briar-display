@@ -88,6 +88,13 @@ export const TOOLS_SECTION: SectionMeta = {
 			keywords: '标书 投标 暗标 盲评 技术标 docx 格式 清标',
 		},
 		{
+			path: '/briar/tools/docx-grayscale',
+			label: '文档图片黑白化',
+			alias: 'DOCX Grayscale',
+			py: 'wdtpbhh',
+			keywords: '文档 docx 图片 黑白 灰度 去色 标书 暗标',
+		},
+		{
 			path: '/briar/tools/section',
 			label: '切面模拟器',
 			alias: 'Section Simulator',
