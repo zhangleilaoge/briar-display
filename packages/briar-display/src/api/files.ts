@@ -1,4 +1,5 @@
 import type { ApiResponse } from '@briar/shared'
+import { MAX_FILE_SIZE, fileTooLargeMessage, getUploadErrorMessage } from '@briar/shared'
 import COS from 'cos-js-sdk-v5'
 import { apiClient } from './request'
 
@@ -60,7 +61,6 @@ export interface UploadResult {
 
 /** 超过该大小不计算内容哈希（浏览器一次性读文件进内存的限制），跳过去重 */
 const HASH_MAX_SIZE = 32 * 1024 * 1024
-const MAX_FILE_SIZE = 200 * 1024 * 1024
 
 let cosInstance: COS | null = null
 
@@ -232,7 +232,7 @@ export const uploadFiles = async (
 			if (file.size > MAX_FILE_SIZE) {
 				results.push({
 					name: file.name,
-					error: `文件过大: ${(file.size / 1024 / 1024).toFixed(1)}MB (最大 200MB)`,
+					error: fileTooLargeMessage(file.size),
 				})
 				continue
 			}
@@ -308,7 +308,7 @@ export const uploadFiles = async (
 		} catch (err: any) {
 			results.push({
 				name: file.name,
-				error: err?.response?.data?.message || err?.message || '上传失败',
+				error: getUploadErrorMessage(err, '上传失败'),
 			})
 		}
 	}

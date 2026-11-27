@@ -2,6 +2,7 @@
 
 import { uploadFiles } from '@/api/files'
 import { fetchMediaBlob } from '@/api/media'
+import { getUploadErrorMessage } from '@briar/shared'
 import { type ReactNode, useCallback, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import MediaTaskCenter from './MediaTaskCenter'
@@ -14,10 +15,7 @@ import {
 } from './mediaTaskUtils'
 import { createZip, saveBlob } from './toolMediaUtils'
 
-const errorMessage = (error: unknown, fallback: string) => {
-	const err = error as { response?: { data?: { message?: string } }; message?: string }
-	return err?.response?.data?.message || err?.message || fallback
-}
+const errorMessage = (error: unknown, fallback: string) => getUploadErrorMessage(error, fallback)
 
 export function MediaTaskProvider({ children }: { children: ReactNode }) {
 	const [tasks, setTasks] = useState<MediaTask[]>([])
