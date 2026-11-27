@@ -149,6 +149,10 @@ describe('标书 DOCX 格式检查', () => {
 		)
 		expect(check(report, 'headings').status).toBe('fail')
 		expect(check(report, 'contact-info').status).toBe('warning')
+		const contact = check(report, 'contact-info').evidence[0]
+		expect(contact.location).toContain('正文 · “某建筑公司联系人')
+		expect(contact.location).not.toMatch(/第\s*\d+\s*段/)
+		expect(contact.context?.search).toContain('13812345678')
 		expect(check(report, 'sensitive-words').status).toBe('fail')
 		expect(check(report, 'metadata').status).toBe('fail')
 	})
