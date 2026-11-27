@@ -15,7 +15,7 @@ import {
 	XCircle,
 } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import type { CheckStatus, FormatCheck, BidFormatReport as Report } from './types'
+import type { CheckStatus, EvidenceContext, FormatCheck, BidFormatReport as Report } from './types'
 
 const STATUS_META = {
 	fail: { label: '不通过', icon: XCircle, badge: 'danger', color: 'text-danger' },
@@ -24,6 +24,20 @@ const STATUS_META = {
 } as const
 
 type Filter = 'all' | CheckStatus
+
+function contextDetails(context: EvidenceContext): Array<{ label: string; value: string }> {
+	const details: Array<{ label: string; value: string }> = []
+	if (context.heading) details.push({ label: '最近标题', value: context.heading })
+	if (context.page) details.push({ label: '分页定位', value: context.page })
+	if (context.previous) details.push({ label: '前一内容', value: context.previous })
+	if (context.next) details.push({ label: '后一内容', value: context.next })
+	if (context.search)
+		details.push({
+			label: '搜索定位',
+			value: `在 Word/WPS 中按 Ctrl+F 搜索“${context.search}”`,
+		})
+	return details
+}
 
 export function reportToText(report: Report): string {
 	const lines = [
@@ -35,8 +49,13 @@ export function reportToText(report: Report): string {
 	]
 	for (const check of report.checks) {
 		lines.push(`[${STATUS_META[check.status].label}] ${check.title}：${check.summary}`)
-		for (const item of check.evidence)
+		for (const item of check.evidence) {
 			lines.push(`  - ${item.location ? `${item.location}：` : ''}${item.message}`)
+			if (item.context) {
+				for (const detail of contextDetails(item.context))
+					lines.push(`    ${detail.label}：${detail.value}`)
+			}
+		}
 	}
 	lines.push(
 		'',
@@ -80,10 +99,25 @@ function CheckCard({ check }: { check: FormatCheck }) {
 					<ul className="space-y-2.5">
 						{check.evidence.map((item, index) => (
 							<li key={`${item.location}-${index}`} className="text-xs leading-5">
-								{item.location && (
-									<span className="mr-1.5 font-medium text-foreground">{item.location}</span>
+								<div>
+									{item.location && (
+										<span className="mr-1.5 font-medium text-foreground">{item.location}</span>
+									)}
+									<span className="text-muted-foreground">{item.message}</span>
+								</div>
+								{item.context && (
+									<dl className="mt-2 space-y-1.5 rounded-md border bg-background/80 p-3">
+										{contextDetails(item.context).map((detail) => (
+											<div
+												key={detail.label}
+												className="grid gap-0.5 sm:grid-cols-[5rem_minmax(0,1fr)] sm:gap-2"
+											>
+												<dt className="text-muted-foreground">{detail.label}</dt>
+												<dd className="min-w-0 break-words text-foreground/80">{detail.value}</dd>
+											</div>
+										))}
+									</dl>
 								)}
-								<span className="text-muted-foreground">{item.message}</span>
 							</li>
 						))}
 					</ul>
@@ -176,7 +210,7 @@ export default function BidFormatReport({ report }: { report: Report }) {
 				</div>
 				<p className="flex items-center gap-1 text-xs text-muted-foreground">
 					<Info className="h-3.5 w-3.5" />
-					点击检查项展开证据与段落位置
+					点击检查项展开问题内容与定位信息
 				</p>
 			</div>
 			<div className="space-y-2">

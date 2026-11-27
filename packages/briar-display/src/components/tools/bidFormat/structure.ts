@@ -29,10 +29,6 @@ function headingLevel(styleName: string | null, outline: string | null): number 
 	return level !== null && level < 9 ? level + 1 : null
 }
 
-function location(index: number, paragraph: Element): string {
-	return `第 ${index + 1} 段${hasAncestor(paragraph, 'tc') ? '（表格内）' : ''}：${truncateText(paragraphText(paragraph), 42) || '（无文字）'}`
-}
-
 function instructionText(document: Document): string {
 	const complex = descendants(document.documentElement, 'instrText')
 		.map((node) => node.textContent ?? '')
@@ -125,11 +121,23 @@ function checkParagraphs(package_: DocxPackage): FormatCheck[] {
 		const level = headingLevel(format.styleName, formatValue(format.pPr, 'outlineLvl'))
 		const numberedHeading = HEADING_PATTERNS.some((pattern) => pattern.test(text))
 		const caption = CAPTION_PATTERN.test(text) || /^(caption|题注)/i.test(format.styleName ?? '')
-		const where = location(index, paragraph)
-		const sectionBreak = child(child(paragraph, 'pPr'), 'sectPr') !== null
-		if (!text && !hasDrawing && !inTable && !sectionBreak && index < lastContentIndex) {
+		const where = package_.locations[index] ?? { label: '正文' }
+		const properties = child(paragraph, 'pPr')
+		const sectionBreak = child(properties, 'sectPr') !== null
+		const pageBreakBefore = child(properties, 'pageBreakBefore')
+		const hasPageBreak =
+			descendants(paragraph, 'br').some((br) => attr(br, 'type') === 'page') ||
+			(pageBreakBefore !== null && !isFalse(attr(pageBreakBefore, 'val')))
+		if (
+			!text &&
+			!hasDrawing &&
+			!inTable &&
+			!sectionBreak &&
+			!hasPageBreak &&
+			index < lastContentIndex
+		) {
 			blankProblems.push(
-				evidence(where, '正文存在额外空段；分页节、表格结构空段与文档末尾空段不计入'),
+				evidence(where, '正文存在额外空段；手动分页、分节、表格结构空段与文档末尾空段不计入'),
 			)
 		}
 		if (!text) continue
@@ -193,7 +201,10 @@ function checkParagraphs(package_: DocxPackage): FormatCheck[] {
 			const runText = wordText(run)
 			if (!runText.trim()) continue
 			const properties = runFormat(run, format, package_.styles)
-			const runWhere = `${where} / “${truncateText(runText, 24)}”`
+			const runWhere = {
+				...where,
+				label: `${where.label} / “${truncateText(runText, 24)}”`,
+			}
 			const font =
 				formatValue(properties, 'rFonts', 'eastAsia') ?? formatValue(properties, 'rFonts', 'ascii')
 			if (!font || !['宋体', 'SimSun'].includes(font)) {

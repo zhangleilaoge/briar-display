@@ -1,8 +1,22 @@
 export type CheckStatus = 'pass' | 'warning' | 'fail'
 
+export interface EvidenceContext {
+	heading?: string
+	page?: string
+	previous?: string
+	next?: string
+	search?: string
+}
+
+export interface EvidenceLocation {
+	label: string
+	context?: EvidenceContext
+}
+
 export interface CheckEvidence {
 	location?: string
 	message: string
+	context?: EvidenceContext
 }
 
 export interface FormatCheck {

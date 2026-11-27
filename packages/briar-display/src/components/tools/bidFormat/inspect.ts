@@ -46,7 +46,7 @@ async function checkPrivacy(
 	for (const [index, paragraph] of paragraphs.entries()) {
 		const text = paragraphText(paragraph).trim()
 		if (!text) continue
-		const where = `第 ${index + 1} 段：${truncateText(text, 42)}`
+		const where = package_.locations[index] ?? { label: '正文' }
 		for (const pattern of patterns) {
 			for (const match of text.matchAll(pattern.regex)) {
 				if (pattern.label === '身份证号' && !isChineseId(match[0])) continue
@@ -167,14 +167,15 @@ async function checkImages(package_: DocxPackage, options: InspectOptions): Prom
 		const references = package_.imageReferences.get(path) ?? []
 		const positions = references
 			.slice(0, 4)
-			.map((reference) => `第 ${reference.paragraph || '?'} 段 ${reference.context}`)
+			.map((reference) => `${reference.location.label}（${reference.context}）`)
 			.join('；')
+		const location = { label: path, context: references[0]?.location.context }
 		try {
 			const analysis = await analyzer(await readMedia(package_, path), mediaMimeType(path))
 			if (analysis.colored) {
 				colored.push(
 					evidence(
-						path,
+						location,
 						`明显彩色像素占 ${(analysis.coloredRatio * 100).toFixed(1)}%${positions ? `；位置：${positions}` : '；未定位到正文引用'}`,
 					),
 				)
@@ -183,7 +184,7 @@ async function checkImages(package_: DocxPackage, options: InspectOptions): Prom
 			const reason = error instanceof Error ? error.message : '未知解码错误'
 			unsupported.push(
 				evidence(
-					path,
+					location,
 					`当前浏览器无法解析该${mediaMimeType(path)}图片（${reason}），请在 Word 中人工确认黑白、无阴影渐变${positions ? `；位置：${positions}` : ''}`,
 				),
 			)

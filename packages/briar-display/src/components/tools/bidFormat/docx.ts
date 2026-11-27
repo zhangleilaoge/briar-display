@@ -1,10 +1,12 @@
 import { DOMParser } from '@xmldom/xmldom'
 import JSZip from 'jszip'
+import { locateParagraphs } from './locations'
+import type { EvidenceLocation } from './types'
 import { REL_NS, WORD_NS, ancestor, attr, descendants, paragraphText, truncateText } from './xml'
 
 export interface ImageReference {
 	path: string
-	paragraph: number
+	location: EvidenceLocation
 	context: string
 }
 
@@ -14,6 +16,7 @@ export interface DocxPackage {
 	styles: Document | null
 	parts: Map<string, Document>
 	media: string[]
+	locations: EvidenceLocation[]
 	imageReferences: Map<string, ImageReference[]>
 }
 
@@ -39,6 +42,7 @@ function normalizeTarget(target: string): string {
 async function readImageReferences(
 	zip: JSZip,
 	document: Document,
+	locations: EvidenceLocation[],
 ): Promise<Map<string, ImageReference[]>> {
 	const result = new Map<string, ImageReference[]>()
 	const relationships = await readPart(zip, 'word/_rels/document.xml.rels')
@@ -53,7 +57,7 @@ async function readImageReferences(
 	}
 	const paragraphs = descendants(document.documentElement, 'p')
 	const paragraphIndexes = new Map<Element, number>()
-	paragraphs.forEach((paragraph, index) => paragraphIndexes.set(paragraph, index + 1))
+	paragraphs.forEach((paragraph, index) => paragraphIndexes.set(paragraph, index))
 	const references = [
 		...descendants(document.documentElement, 'blip').map((element) => ({
 			element,
@@ -68,12 +72,11 @@ async function readImageReferences(
 		const path = id ? targets.get(id) : undefined
 		if (!path) continue
 		const paragraph = ancestor(element, 'p') ?? ancestor(element, 'txbxContent')
-		const index = paragraph ? (paragraphIndexes.get(paragraph) ?? 0) : 0
+		const index = paragraph ? paragraphIndexes.get(paragraph) : undefined
 		const currentText = paragraph ? paragraphText(paragraph).trim() : ''
 		let context = currentText
-		if (!context && paragraph) {
-			const current = paragraphIndexes.get(paragraph) ?? 0
-			for (const candidate of [paragraphs[current], paragraphs[current - 2]]) {
+		if (!context && index !== undefined) {
+			for (const candidate of [paragraphs[index + 1], paragraphs[index - 1]]) {
 				const text = candidate ? paragraphText(candidate).trim() : ''
 				if (text) {
 					context = text
@@ -82,7 +85,13 @@ async function readImageReferences(
 			}
 		}
 		const list = result.get(path) ?? []
-		list.push({ path, paragraph: index, context: truncateText(context, 60) || '未标注图题' })
+		list.push({
+			path,
+			location: (index !== undefined ? locations[index] : undefined) ?? {
+				label: '正文 · 图片/图形',
+			},
+			context: truncateText(context, 60) || '未标注图题',
+		})
 		result.set(path, list)
 	}
 	return result
@@ -108,8 +117,9 @@ export async function loadDocx(data: ArrayBuffer | Uint8Array): Promise<DocxPack
 	const media = Object.keys(zip.files).filter(
 		(path) => path.startsWith('word/media/') && !zip.files[path].dir,
 	)
-	const imageReferences = await readImageReferences(zip, document)
-	return { zip, document, styles, parts, media, imageReferences }
+	const locations = locateParagraphs(document)
+	const imageReferences = await readImageReferences(zip, document, locations)
+	return { zip, document, styles, parts, media, locations, imageReferences }
 }
 
 export async function readMedia(package_: DocxPackage, path: string): Promise<Uint8Array> {

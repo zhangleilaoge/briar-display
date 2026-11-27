@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import JSZip from 'jszip'
+import { reportToText } from './BidFormatReport'
 import { inspectBidDocument } from './inspect'
 import type { BidFormatReport } from './types'
 
@@ -152,7 +153,42 @@ describe('标书 DOCX 格式检查', () => {
 		expect(check(report, 'metadata').status).toBe('fail')
 	})
 
-	test('报告彩色图片的文件名和图题，并降级处理不可解析图片', async () => {
+	test('手动分页不算空行，真实空段用前后文和搜索内容定位', async () => {
+		const manualBreak = '<w:p><w:r><w:br w:type="page"/></w:r></w:p>'
+		const breakBefore = '<w:p><w:pPr><w:pageBreakBefore/></w:pPr></w:p>'
+		const body = `${paragraph('空段前内容')}${manualBreak}${breakBefore}<w:p/>${paragraph('空段后内容')}`
+		const report = await inspect(await document({ body }))
+		const blank = check(report, 'blank-lines')
+		expect(blank.status).toBe('fail')
+		expect(blank.evidence).toHaveLength(1)
+		const item = blank.evidence[0]
+		expect(item.location).toBe('正文 · 空白处')
+		expect(item.context?.previous).toContain('空段前内容')
+		expect(item.context?.next).toContain('空段后内容')
+		expect(item.context?.page).toContain('页码和行号需以 Word/WPS 为准')
+		expect(item.context?.search).toBe('空段后内容')
+		const text = reportToText(report)
+		expect(text).toContain('前一内容：“空段前内容”')
+		expect(text).toContain('后一内容：“空段后内容”')
+		expect(text).toContain('在 Word/WPS 中按 Ctrl+F 搜索“空段后内容”')
+		expect(text).not.toMatch(/第\s*\d+\s*段/)
+		for (const result of report.checks) {
+			for (const evidence of result.evidence) {
+				expect(`${evidence.location ?? ''}${evidence.message}`).not.toMatch(/第\s*\d+\s*段/)
+			}
+		}
+	})
+
+	test('表格内问题显示表序号和单元格坐标', async () => {
+		const body = `<w:tbl><w:tr><w:tc>${paragraph('表格错误内容', '', '<w:b/>')}</w:tc></w:tr></w:tbl>${paragraph('后续正文')}`
+		const report = await inspect(await document({ body }))
+		const item = check(report, 'decorations').evidence[0]
+		expect(item.location).toContain('表 1 · 第 1 行第 1 列')
+		expect(item.location).toContain('表格错误内容')
+		expect(item.context?.search).toBe('表格错误内容')
+	})
+
+	test('报告彩色图片的文件名、正文位置和图题，并降级处理不可解析图片', async () => {
 		const data = await document({ media: true })
 		const colored = await inspectBidDocument(data, {
 			fileName: 'image.docx',
@@ -160,8 +196,15 @@ describe('标书 DOCX 格式检查', () => {
 			imageAnalyzer: async () => ({ colored: true, coloredRatio: 0.42 }),
 		})
 		expect(check(colored, 'image-color').status).toBe('fail')
-		expect(check(colored, 'image-color').evidence[0].location).toBe('word/media/image1.png')
-		expect(check(colored, 'image-color').evidence[0].message).toContain('图1 施工平面图')
+		const item = check(colored, 'image-color').evidence[0]
+		expect(item.location).toBe('word/media/image1.png')
+		expect(item.message).toContain('正文 · 图片/图形')
+		expect(item.message).toContain('图1 施工平面图')
+		expect(item.message).not.toMatch(/第\s*\d+\s*段/)
+		expect(item.context?.search).toBe('图1 施工平面图')
+		expect(reportToText(colored)).toContain(
+			'搜索定位：在 Word/WPS 中按 Ctrl+F 搜索“图1 施工平面图”',
+		)
 		const unsupported = await inspectBidDocument(data, {
 			fileName: 'image.docx',
 			fileSize: data.length,
@@ -170,5 +213,6 @@ describe('标书 DOCX 格式检查', () => {
 			},
 		})
 		expect(check(unsupported, 'image-color').status).toBe('warning')
+		expect(check(unsupported, 'image-color').evidence[0].message).not.toMatch(/第\s*\d+\s*段/)
 	})
 })

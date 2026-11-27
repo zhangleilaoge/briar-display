@@ -1,4 +1,4 @@
-import type { CheckEvidence, FormatCheck } from './types'
+import type { CheckEvidence, EvidenceLocation, FormatCheck } from './types'
 
 interface CheckInput {
 	id: string
@@ -36,8 +36,10 @@ export function createCheck({
 	return { id, title, status: 'pass', summary: pass, evidence: [] }
 }
 
-export function evidence(location: string, message: string): CheckEvidence {
-	return { location, message }
+export function evidence(location: string | EvidenceLocation, message: string): CheckEvidence {
+	return typeof location === 'string'
+		? { location, message }
+		: { location: location.label, message, context: location.context }
 }
 
 export function limited<T>(items: T[], limit = 80): T[] {
