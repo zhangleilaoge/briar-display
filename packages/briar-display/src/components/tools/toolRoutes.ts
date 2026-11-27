@@ -13,6 +13,7 @@ const COMPONENTS: Record<string, SectionRoute['component']> = {
 	'/briar/tools/magnet': lazy(() => import('./ToolMagnetPage')),
 	'/briar/tools/regex': lazy(() => import('./ToolRegexPage')),
 	'/briar/tools/pdf': lazy(() => import('./ToolPdfUnlockPage')),
+	'/briar/tools/bid-format': lazy(() => import('./bidFormat/ToolBidFormatPage')),
 	'/briar/tools/section': lazy(() => import('./ToolSectionPage')),
 }
 

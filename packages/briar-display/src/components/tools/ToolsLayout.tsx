@@ -8,6 +8,7 @@ import { PermissionProvider } from '@/contexts/PermissionContext'
 import {
 	Braces,
 	Clapperboard,
+	FileCheck2,
 	FileDiff,
 	FileLock2,
 	ImageIcon,
@@ -34,6 +35,7 @@ const NAV_ICONS: Record<string, ReactNode> = {
 	'/briar/tools/magnet': <Magnet className="h-4 w-4" />,
 	'/briar/tools/regex': <Spline className="h-4 w-4" />,
 	'/briar/tools/pdf': <FileLock2 className="h-4 w-4" />,
+	'/briar/tools/bid-format': <FileCheck2 className="h-4 w-4" />,
 	'/briar/tools/section': <SquareStack className="h-4 w-4" />,
 }
 

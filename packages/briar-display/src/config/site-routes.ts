@@ -81,6 +81,13 @@ export const TOOLS_SECTION: SectionMeta = {
 			keywords: '解密 密码 去除 权限',
 		},
 		{
+			path: '/briar/tools/bid-format',
+			label: '标书格式检查',
+			alias: 'Bid Format Check',
+			py: 'bsgsjc',
+			keywords: '标书 投标 暗标 盲评 技术标 docx 格式 清标',
+		},
+		{
 			path: '/briar/tools/section',
 			label: '切面模拟器',
 			alias: 'Section Simulator',
