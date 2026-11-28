@@ -24,6 +24,7 @@ const versionEl = document.getElementById('version')
 const { invoke, Channel } = window.__TAURI__.core
 const { listen } = window.__TAURI__.event
 const { openPath } = window.__TAURI__.opener
+const supportedDocumentPattern = /\.(pdf|docx?)$/i
 
 /**
  * @param {string} text
@@ -84,11 +85,11 @@ function renderFileList() {
  */
 function handleFiles(files) {
 	if (!files) return
-	const pdfs = Array.from(files)
-		.filter((f) => f.name.toLowerCase().endsWith('.pdf'))
+	const documents = Array.from(files)
+		.filter((f) => supportedDocumentPattern.test(f.name))
 		.map((f) => f.path || f.name)
-	if (pdfs.length === 0) return
-	selectedFiles = Array.from(new Set([...selectedFiles, ...pdfs]))
+	if (documents.length === 0) return
+	selectedFiles = Array.from(new Set([...selectedFiles, ...documents]))
 	renderFileList()
 	if (resultSection) {
 		resultSection.style.display = 'none'
@@ -128,9 +129,9 @@ async function runComparison() {
 
 // 监听 Rust 端发出的拖拽文件路径事件（带完整路径）
 listen('files-dropped', (/** @type {{ payload: string[] }} */ event) => {
-	const pdfs = event.payload.filter((p) => p.toLowerCase().endsWith('.pdf'))
-	if (pdfs.length === 0) return
-	selectedFiles = Array.from(new Set([...selectedFiles, ...pdfs]))
+	const documents = event.payload.filter((p) => supportedDocumentPattern.test(p))
+	if (documents.length === 0) return
+	selectedFiles = Array.from(new Set([...selectedFiles, ...documents]))
 	renderFileList()
 	if (resultSection) {
 		resultSection.style.display = 'none'
@@ -152,7 +153,7 @@ dropZone?.addEventListener('drop', (e) => {
 })
 dropZone?.addEventListener('click', async () => {
 	try {
-		const paths = await invoke('select_pdfs')
+		const paths = await invoke('select_documents')
 		if (paths && paths.length > 0) {
 			selectedFiles = Array.from(new Set([...selectedFiles, ...paths]))
 			renderFileList()

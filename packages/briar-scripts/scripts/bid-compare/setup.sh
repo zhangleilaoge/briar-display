@@ -36,9 +36,17 @@ PY_VERSION=$(${PYTHON_CMD} -c 'import sys; print(".".join(map(str, sys.version_i
 echo "Python 命令: ${PYTHON_CMD}"
 echo "Python 版本: ${PY_VERSION}"
 
-# 创建虚拟环境
-if [ -d "${VENV_DIR}" ]; then
+# 创建虚拟环境，或修复解释器已失效的现有环境
+if [ -d "${VENV_DIR}" ] && [ -x "${VENV_PYTHON}" ]; then
     echo "虚拟环境已存在: ${VENV_DIR}"
+elif [ -d "${VENV_DIR}" ]; then
+    echo "修复虚拟环境解释器: ${VENV_DIR}"
+    for python_bin in "${VENV_DIR}/bin/python" "${VENV_DIR}/bin/python3" "${VENV_DIR}/bin/python3.9"; do
+        if [ -L "${python_bin}" ] && [ ! -e "${python_bin}" ]; then
+            rm -f "${python_bin}"
+        fi
+    done
+    "${PYTHON_CMD}" -m venv --upgrade "${VENV_DIR}"
 else
     echo "创建虚拟环境..."
     "${PYTHON_CMD}" -m venv "${VENV_DIR}"
@@ -49,6 +57,13 @@ echo "安装 Python 依赖..."
 # Windows 下直接运行 pip.exe 升级会锁定自身，改用 python -m pip
 "${VENV_PYTHON}" -m pip install --upgrade pip
 "${VENV_PYTHON}" -m pip install -r "${REQUIREMENTS}"
+
+# macOS 使用系统 AppKit 转换 Word，无需安装 Office
+if [[ "$OSTYPE" == "darwin"* ]]; then
+    echo "编译 macOS Word 转换器..."
+    mkdir -p "${SCRIPT_DIR}/native"
+    xcrun swiftc -O "${SCRIPT_DIR}/native/word-to-pdf.swift" -o "${SCRIPT_DIR}/native/word-to-pdf"
+fi
 
 # 验证
 echo "验证环境..."

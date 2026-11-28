@@ -1,7 +1,7 @@
 {
 	"name": "bid-compare-desktop",
-	"version": "1.0.13",
-	"displayVersion": "v20261102.2",
+	"version": "1.0.14",
+	"displayVersion": "v20261127.1",
 	"description": "施工方案比对工具桌面端",
 	"type": "module",
 	"private": true,

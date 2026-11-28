@@ -1,4 +1,11 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+
+fn is_supported_document(path: &Path) -> bool {
+	path.extension()
+		.and_then(|ext| ext.to_str())
+		.map(|ext| matches!(ext.to_ascii_lowercase().as_str(), "pdf" | "docx" | "doc"))
+		.unwrap_or(false)
+}
 
 use tauri::{AppHandle, Emitter, Manager};
 use tauri::ipc::Channel;
@@ -66,7 +73,7 @@ fn bun_sidecar_path() -> Result<PathBuf, String> {
 	return Ok(exe_dir.join("bun"));
 }
 
-/// 检查环境：内嵌 Bun sidecar 和 Python 虚拟环境
+/// 检查环境：内嵌 Bun sidecar、Python 虚拟环境和 Word 转换器
 #[tauri::command]
 fn check_environment() -> Result<(bool, String), String> {
 	let tool = tool_dir()?;
@@ -96,6 +103,19 @@ fn check_environment() -> Result<(bool, String), String> {
 			"✗ 未找到内嵌 Python 虚拟环境: {}\n  请重新构建桌面应用",
 			venv_python.display()
 		));
+	}
+
+	#[cfg(target_os = "macos")]
+	{
+		let converter = tool.join("native").join("word-to-pdf");
+		if converter.exists() {
+			messages.push(format!("✓ 找到内嵌 Word 转换器: {}", converter.display()));
+		} else {
+			messages.push(format!(
+				"✗ 未找到内嵌 Word 转换器: {}\n  请重新构建桌面应用",
+				converter.display()
+			));
+		}
 	}
 
 	let ok = messages.iter().all(|m| m.starts_with("✓"));
@@ -224,13 +244,13 @@ fn get_version() -> String {
 		.to_string()
 }
 
-/// 用系统文件选择器选择 PDF 文件
+/// 用系统文件选择器选择支持的文档
 #[tauri::command]
-async fn select_pdfs(app: AppHandle) -> Result<Vec<String>, String> {
+async fn select_documents(app: AppHandle) -> Result<Vec<String>, String> {
 	let files = app
 		.dialog()
 		.file()
-		.add_filter("PDF", &["pdf"])
+		.add_filter("施工方案文档", &["pdf", "docx", "doc"])
 		.blocking_pick_files();
 
 	match files {
@@ -252,7 +272,7 @@ fn main() {
 			run_comparison,
 			open_file,
 			get_version,
-			select_pdfs
+			select_documents
 		])
 		.setup(|app| {
 			let app_handle = app.handle().clone();
@@ -263,20 +283,16 @@ fn main() {
 					for (i, p) in paths.iter().enumerate() {
 						eprintln!("[drag-drop] path{}: {}", i, p.display());
 					}
-					let pdf_paths: Vec<String> = paths
+					let document_paths: Vec<String> = paths
 						.iter()
-						.filter(|p| {
-							p.extension()
-								.map(|ext| ext.eq_ignore_ascii_case("pdf"))
-								.unwrap_or(false)
-						})
+						.filter(|p| is_supported_document(p))
 						.map(|p| p.to_string_lossy().to_string())
 						.collect();
-					eprintln!("[drag-drop] 过滤后 PDF 路径: {:?}", pdf_paths);
-					if !pdf_paths.is_empty() {
+					eprintln!("[drag-drop] 过滤后文档路径: {:?}", document_paths);
+					if !document_paths.is_empty() {
 						let app_handle = app_handle.clone();
 						tauri::async_runtime::spawn(async move {
-							let _ = app_handle.emit("files-dropped", pdf_paths);
+							let _ = app_handle.emit("files-dropped", document_paths);
 						});
 					}
 				}
@@ -300,5 +316,15 @@ mod tests {
 	#[test]
 	fn test_bun_sidecar_path_no_panic() {
 		let _ = bun_sidecar_path();
+	}
+
+	#[test]
+	fn test_supported_document_extensions() {
+		for path in ["a.pdf", "b.docx", "c.doc", "D.PDF", "E.DOCX", "F.DOC"] {
+			assert!(is_supported_document(Path::new(path)), "应支持 {path}");
+		}
+		for path in ["a.txt", "b.docm", "c.pdf.txt", "README"] {
+			assert!(!is_supported_document(Path::new(path)), "不应支持 {path}");
+		}
 	}
 }

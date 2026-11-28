@@ -1,6 +1,7 @@
 # Dependencies
 node_modules/
 python_encoder/.venv/
+native/word-to-pdf
 
 # Generated outputs
 bid_compare_*/

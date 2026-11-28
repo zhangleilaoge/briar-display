@@ -15,6 +15,12 @@ import { findSpecialParagraphs } from './compare/special-finder.ts'
 import { compareTables } from './compare/table-compare.ts'
 import { compareTexts } from './compare/text-compare.ts'
 import { loadConfig, mergeWithCliArgs, setPythonPathEnv } from './config-loader.ts'
+import {
+	DocumentConversionError,
+	isSupportedDocument,
+	isWordDocument,
+	prepareDocumentsForComparison,
+} from './document-converter.ts'
 import { Logger } from './logger.ts'
 import { extractImages } from './pdf/image-extractor.ts'
 import { extractTextAndTables } from './pdf/text-extractor.ts'
@@ -42,7 +48,7 @@ const program = new Command()
 	.name('bid-compare')
 	.description('施工方案文档比对工具 v2.0 (TypeScript)')
 	.version('2.0.0')
-	.option('--docs <files...>', 'PDF 文档路径列表（默认读取 input/ 目录）')
+	.option('--docs <files...>', 'PDF、DOCX、DOC 文档路径列表（默认读取 input/ 目录）')
 	.option('--output <dir>', '输出目录', fileConfig.output)
 	.option('--img-threshold <n>', '图片相似度阈值 (0~1)', String(fileConfig.imgThreshold))
 	.option('--text-threshold <n>', '文本相似度阈值 (0~1)', String(fileConfig.textThreshold))
@@ -87,27 +93,27 @@ async function main() {
 			console.log('='.repeat(60))
 			console.log('错误：未找到 input/ 目录')
 			console.log('='.repeat(60))
-			console.log('请将需要比对的 PDF 文件放入当前目录下的 input/ 文件夹中：')
+			console.log('请将需要比对的 PDF、DOCX、DOC 文件放入当前目录下的 input/ 文件夹中：')
 			console.log('  mkdir input')
-			console.log('  cp *.pdf input/')
+			console.log('  cp *.pdf *.docx *.doc input/')
 			console.log('='.repeat(60))
 			process.exit(1)
 		}
 
 		docs = fs
 			.readdirSync(inputDir)
-			.filter((f) => f.endsWith('.pdf'))
+			.filter(isSupportedDocument)
 			.sort()
 			.map((f) => path.join(inputDir, f))
 
 		if (docs.length < 2) {
 			console.log('='.repeat(60))
-			console.log('错误：input/ 目录中的 PDF 文件不足 2 个')
+			console.log('错误：input/ 目录中的 PDF、DOCX、DOC 文件不足 2 个')
 			console.log('='.repeat(60))
 			process.exit(1)
 		}
 
-		console.log(`自动读取 input/ 目录中的 ${docs.length} 个 PDF 文件：`)
+		console.log(`自动读取 input/ 目录中的 ${docs.length} 个文档：`)
 		for (const p of docs) console.log(`  - ${path.basename(p)}`)
 		console.log()
 	}
@@ -138,6 +144,12 @@ async function main() {
 
 	const t0 = Date.now()
 	const cacheDir = getCacheDir(outDir)
+	if (docs.some(isWordDocument)) {
+		logger.info('\n[0/6] 将 Word 文档转换为 PDF...')
+	}
+	const pdfDocs = await prepareDocumentsForComparison(docs, outDir, (message) =>
+		logger.info(message),
+	)
 
 	// [1/6] 提取文本与表格（并行，单文档失败降级，支持缓存）
 	logger.info(`\n[1/6] 提取文本与表格（块大小${opts.chunkSize}字符）...`)
@@ -154,7 +166,11 @@ async function main() {
 				}
 			}
 			try {
-				const { chunks, tables, warning } = await extractTextAndTables(doc, idx, opts.chunkSize)
+				const { chunks, tables, warning } = await extractTextAndTables(
+					pdfDocs[idx],
+					idx,
+					opts.chunkSize,
+				)
 				if (warning) {
 					logger.warn(`  doc${idx + 1} ${warning}`)
 				}
@@ -190,7 +206,7 @@ async function main() {
 		const imgResults = await Promise.all(
 			docs.map(async (doc, idx) => {
 				try {
-					const imgs = await extractImages(doc, idx, opts.imgMinSize, opts.imgMinArea)
+					const imgs = await extractImages(pdfDocs[idx], idx, opts.imgMinSize, opts.imgMinArea)
 					return { idx, imgs }
 				} catch (err) {
 					logger.warn(`  doc${idx + 1} 图片提取失败: ${(err as Error).message}`)
@@ -341,6 +357,11 @@ main().catch((err) => {
 	if (err instanceof PythonEnvError) {
 		console.error('='.repeat(60))
 		console.error('Python 环境错误：')
+		console.error(err.message)
+		console.error('='.repeat(60))
+	} else if (err instanceof DocumentConversionError) {
+		console.error('='.repeat(60))
+		console.error('Word 文档转换失败：')
 		console.error(err.message)
 		console.error('='.repeat(60))
 	} else {

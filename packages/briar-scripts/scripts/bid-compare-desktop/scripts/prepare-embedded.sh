@@ -105,7 +105,7 @@ fix_macos_python_rpath() {
 	fi
 
 	local real_python=""
-	for cand in "${home_dir}/python3" "${home_dir}/python" "${home_dir}/python3.$(python3 -c 'import sys; print(sys.version_info[1])' 2>/dev/null)"; do
+	for cand in "${home_dir}/python3" "${home_dir}/python" "${home_dir}/python3.$(python3 -c 'import sys; print(sys.version_info[1])' 2>/dev/null)" "$(command -v python3 || true)"; do
 		if [ -x "${cand}" ]; then
 			real_python="${cand}"
 			break
@@ -239,6 +239,16 @@ cp "${TOOL_DIR}/python_encoder"/*.py "${TOOL_RES_DIR}/python_encoder/"
 cp "${TOOL_DIR}/package.json" "${TOOL_RES_DIR}/package.json"
 cp "${TOOL_DIR}/bun.lock" "${TOOL_RES_DIR}/bun.lock"
 cp "${TOOL_DIR}/tsconfig.json" "${TOOL_RES_DIR}/tsconfig.json"
+mkdir -p "${TOOL_RES_DIR}/native"
+cp "${TOOL_DIR}/native/word-to-pdf.ps1" "${TOOL_RES_DIR}/native/word-to-pdf.ps1"
+cp "${TOOL_DIR}/native/word-to-pdf.swift" "${TOOL_RES_DIR}/native/word-to-pdf.swift"
+if [[ "${TARGET}" == *"-apple-darwin" ]]; then
+	echo "编译内嵌 macOS Word 转换器..."
+	SWIFT_ARCH="${TARGET%%-*}"
+	xcrun swiftc -O -target "${SWIFT_ARCH}-apple-macosx11.0" \
+		"${TOOL_DIR}/native/word-to-pdf.swift" \
+		-o "${TOOL_RES_DIR}/native/word-to-pdf"
+fi
 
 # 3. 复制 Python 虚拟环境（体积大，允许跳过）
 if [ -d "${VENV_DIR}" ] && [ "${FORCE}" = false ]; then

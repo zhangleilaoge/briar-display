@@ -1,6 +1,6 @@
 # BidDocComparator v2.0 (TypeScript + Python 混合架构)
 
-施工方案文档比对工具 — 从多份 PDF 投标/施工方案文档中提取图片、文本和表格，进行交叉比对，找出相似度高的图片对、文本段落对和表格对，辅助串标风险排查。
+施工方案文档比对工具 — 从多份 PDF、DOCX、DOC 投标/施工方案文档中提取图片、文本和表格，进行交叉比对，找出相似度高的图片对、文本段落对和表格对，辅助串标风险排查。Word 文档会先转换为带页码的 PDF，再进入同一比对流程。
 
 ## 架构说明
 
@@ -10,6 +10,7 @@
 |:---|:---|:---|
 | CLI / 文本比对 / 表格比对 / 报告生成 | TypeScript + Bun | 主流程、类型安全、模块化 |
 | PDF 文本/表格/图片提取 | Python + `PyMuPDF` | 子进程，中文与表格提取更稳定 |
+| Word 转 PDF | macOS AppKit / Windows Word / LibreOffice | 保留分页、图片和表格后进入统一提取流程 |
 | 图片向量化 | Python + PyTorch ResNet18 | 子进程，与原版行为一致 |
 
 ## 环境准备
@@ -38,7 +39,7 @@ uv pip install -r requirements.txt
 
 ## 快速开始
 
-把要比对的 PDF 放入 `input/` 目录（至少 2 个），然后：
+把要比对的 PDF、DOCX、DOC 放入 `input/` 目录（至少 2 个，可混合格式），然后：
 
 ```bash
 bun run compare
@@ -50,9 +51,9 @@ bun run compare
 
 | 脚本 | 说明 |
 |:---|:---|
-| `bun run compare` | 读取 `input/` 目录下的 PDF 进行比对 |
+| `bun run compare` | 读取 `input/` 目录下的 PDF、DOCX、DOC 进行比对 |
 | `bun run compare:resume` | 复用缓存重新跑 |
-| `bun run compare:cli -- --docs a.pdf b.pdf` | 通过 CLI 直接指定 PDF |
+| `bun run compare:cli -- --docs a.pdf b.docx c.doc` | 通过 CLI 直接指定文档，可混合格式 |
 | `bun run clean` | 删除 `bid_compare_result` 和缓存 |
 | `bun run test` | 运行测试 |
 | `bun run check` | 类型检查 + 代码规范检查 |
@@ -67,8 +68,8 @@ bun run compare
 # 复用缓存
 bun run compare:resume
 
-# 直接传参
-bun run compare:cli -- --docs a.pdf b.pdf --output ./result
+# 直接传参（支持 PDF、DOCX、DOC 混合）
+bun run compare:cli -- --docs a.pdf b.docx c.doc --output ./result
 
 # 从仓库根目录
 bun run --filter @briar/scripts bid-compare -- --docs ...
@@ -86,7 +87,7 @@ cp bid-compare.config.example.toml bid-compare.config.toml
 
 ```toml
 output = "./bid_compare_result"
-# docs = ["doc1.pdf", "doc2.pdf"]
+# docs = ["doc1.pdf", "doc2.docx", "doc3.doc"]
 # python_path = "./python_encoder/.venv/bin/python"
 # resume = false
 # output_format = "json"
@@ -112,7 +113,7 @@ max_show = 500
 
 | 参数 | 说明 | 默认值 |
 |---|---|---|
-| `--docs` | PDF 文档路径列表 | `input/` 目录下所有 PDF，或配置文件中的 `docs` |
+| `--docs` | PDF、DOCX、DOC 文档路径列表 | `input/` 目录下所有支持的文档，或配置文件中的 `docs` |
 | `--output` | 结果输出目录 | `./bid_compare_result` |
 | `--img-threshold` | 图片相似度阈值 | `0.70` |
 | `--text-threshold` | 文本相似度阈值 | `0.50` |
