@@ -6,12 +6,11 @@ import { stockDeepLinkHref } from '@/components/markets/stockDeepLink'
 import { unwrap, useMarketPolling } from '@/components/markets/useMarketPolling'
 import { stockId } from '@/components/markets/watchlistOps'
 import { useWatchlist } from '@/components/markets/watchlistStore'
-import { Button } from '@/components/ui/button'
-import { cn } from '@/lib/utils'
 import type { StockQuote, StockRef } from '@briar/shared'
 import { useEffect, useMemo, useState } from 'react'
 import { WidgetChrome } from '../WidgetChrome'
 import type { WidgetSize } from '../widgetTypes'
+import { WIDGET_CAROUSEL_INTERVAL_MS, WidgetCarouselDots } from './WidgetCarouselDots'
 import { sparklineGeometry } from './stockSparkline'
 
 /** 自选为空时的展示用默认标的（不写入自选） */
@@ -140,7 +139,10 @@ export function StocksWidget({
 	}, [idsKey])
 	useEffect(() => {
 		if (refs.length <= 1) return
-		const id = window.setInterval(() => setIdx((i) => (i + 1) % refs.length), 4500)
+		const id = window.setInterval(
+			() => setIdx((i) => (i + 1) % refs.length),
+			WIDGET_CAROUSEL_INTERVAL_MS,
+		)
 		return () => clearInterval(id)
 	}, [refs.length, rotateEpoch])
 
@@ -242,42 +244,14 @@ export function StocksWidget({
 			</>
 		)
 
-	const dots =
-		refs.length > 1 ? (
-			<div
-				className="mt-2 flex h-4 shrink-0 items-center justify-center gap-2"
-				aria-label="自选行情轮播"
-				role="tablist"
-			>
-				{refs.map((r, i) => {
-					const active = i === idx % refs.length
-					const label = r.name || r.code
-					return (
-						<Button
-							key={stockId(r)}
-							type="button"
-							size="icon-sm"
-							variant="ghost"
-							role="tab"
-							aria-selected={active}
-							aria-label={`切换到${label}`}
-							aria-current={active ? 'true' : undefined}
-							className={cn(
-								'h-2.5 min-h-0 rounded-full p-0 transition-[width,background-color] hover:opacity-100',
-								active
-									? 'w-5 bg-[color:var(--rv-rose-deep)] hover:bg-[color:var(--rv-rose-deep)]'
-									: 'w-2.5 bg-[#c4c4c4] hover:bg-[#a8a8a8]',
-							)}
-							onClick={(e) => {
-								e.preventDefault()
-								e.stopPropagation()
-								goToSlide(i)
-							}}
-						/>
-					)
-				})}
-			</div>
-		) : null
+	const dots = (
+		<WidgetCarouselDots
+			items={refs.map((r) => ({ key: stockId(r), label: r.name || r.code }))}
+			activeIndex={idx}
+			onSelect={goToSlide}
+			ariaLabel="自选行情轮播"
+		/>
+	)
 
 	return (
 		<WidgetChrome

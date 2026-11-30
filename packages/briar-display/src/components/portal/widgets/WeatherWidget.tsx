@@ -1,7 +1,6 @@
 'use client'
 
 import { Button } from '@/components/ui/button'
-import { prefersReducedMotion } from '@/components/ui/motion'
 import { cn } from '@/lib/utils'
 import { LoaderCircle } from 'lucide-react'
 import { useEffect, useState } from 'react'
@@ -18,9 +17,9 @@ import {
 import { getWeatherForecast } from '../weather/weatherApi'
 import { useWeatherLocations } from '../weather/weatherLocationStore'
 import type { WidgetSize } from '../widgetTypes'
+import { WIDGET_CAROUSEL_INTERVAL_MS, WidgetCarouselDots } from './WidgetCarouselDots'
 
 const REFRESH_MS = 10 * 60_000
-const ROTATE_MS = 6_000
 
 function WeatherCardContent({
 	location,
@@ -118,6 +117,8 @@ export function WeatherWidget({
 	const [dialogOpen, setDialogOpen] = useState(false)
 	const [paused, setPaused] = useState(false)
 	const [pageVisible, setPageVisible] = useState(true)
+	/** 手动点指示器后重置自动轮播计时 */
+	const [rotateEpoch, setRotateEpoch] = useState(0)
 	const locationsKey = locations.map((location) => location.id).join(',')
 
 	useEffect(() => {
@@ -160,22 +161,20 @@ export function WeatherWidget({
 	}, [])
 
 	useEffect(() => {
-		if (
-			locations.length <= 1 ||
-			paused ||
-			editing ||
-			dialogOpen ||
-			!pageVisible ||
-			prefersReducedMotion()
-		) {
+		if (locations.length <= 1 || paused || editing || dialogOpen || !pageVisible) {
 			return
 		}
 		const timer = window.setInterval(
 			() => setIndex((current) => (current + 1) % locations.length),
-			ROTATE_MS,
+			WIDGET_CAROUSEL_INTERVAL_MS,
 		)
 		return () => window.clearInterval(timer)
-	}, [dialogOpen, editing, locations.length, pageVisible, paused])
+	}, [dialogOpen, editing, locations.length, pageVisible, paused, rotateEpoch])
+
+	const goToSlide = (next: number) => {
+		setIndex(next)
+		setRotateEpoch((epoch) => epoch + 1)
+	}
 
 	const location = locations[index % locations.length] ?? locations[0]
 	const forecast = location ? forecasts[String(location.id)] : undefined
@@ -232,29 +231,13 @@ export function WeatherWidget({
 						)}
 					</Button>
 				)}
-				{!editing && locations.length > 1 && (
-					<div
-						className="flex h-3 shrink-0 items-center justify-center gap-1.5"
-						aria-label="天气地区轮播"
-					>
-						{locations.map((item, itemIndex) => (
-							<Button
-								key={item.id}
-								type="button"
-								size="icon-sm"
-								variant="ghost"
-								className={cn(
-									'h-2 min-h-0 w-2 rounded-full p-0',
-									itemIndex === index % locations.length
-										? 'bg-[color:var(--rv-rose-deep)]'
-										: 'bg-[color:var(--rv-navy)]/20 hover:bg-[color:var(--rv-navy)]/40',
-								)}
-								aria-label={`切换到${item.name}`}
-								aria-current={itemIndex === index % locations.length ? 'true' : undefined}
-								onClick={() => setIndex(itemIndex)}
-							/>
-						))}
-					</div>
+				{!editing && (
+					<WidgetCarouselDots
+						items={locations.map((item) => ({ key: String(item.id), label: item.name }))}
+						activeIndex={index}
+						onSelect={goToSlide}
+						ariaLabel="天气地区轮播"
+					/>
 				)}
 			</WidgetChrome>
 			<WeatherDialog
